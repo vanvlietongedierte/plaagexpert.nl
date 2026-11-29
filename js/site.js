@@ -193,3 +193,47 @@
   setupSectionReveals(main)
   setupCounters()
 })()
+
+// Formulieren versturen zonder de Formspree-bedankpagina te tonen
+;(function () {
+  var forms = document.querySelectorAll('form[data-ajax-form]')
+  Array.prototype.forEach.call(forms, function (form) {
+    form.addEventListener('submit', function (e) {
+      if (!window.fetch || !window.FormData) return // oude browser: normaal versturen
+      e.preventDefault()
+      var btn = form.querySelector('button[type="submit"]')
+      var err = form.querySelector('[data-form-error]')
+      var oldText = btn ? btn.textContent : ''
+      if (err) err.classList.add('hidden')
+      if (btn) { btn.disabled = true; btn.textContent = 'Bezig met versturen…' }
+
+      fetch(form.action, {
+        method: 'POST',
+        body: new FormData(form),
+        headers: { Accept: 'application/json' }
+      })
+        .then(function (res) {
+          if (!res.ok) throw new Error('send failed')
+          if (typeof window.gtag_report_form_conversion === 'function') {
+            try { window.gtag_report_form_conversion() } catch (x) {}
+          }
+          var ok = form.parentNode.querySelector('[data-form-success]')
+          if (!ok) {
+            ok = document.createElement('div')
+            ok.className = 'rounded-2xl border border-green-200 bg-green-50 p-6 text-center'
+            ok.innerHTML = '<h3 class="mb-2 text-xl font-bold text-gray-900">Bedankt, uw bericht is verstuurd!</h3><p class="text-gray-700">Wij nemen zo snel mogelijk contact met u op.</p>'
+            form.parentNode.insertBefore(ok, form.nextSibling)
+          }
+          form.reset()
+          form.classList.add('hidden')
+          ok.classList.remove('hidden')
+          ok.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        })
+        .catch(function () {
+          if (btn) { btn.disabled = false; btn.textContent = oldText }
+          var msg = 'Er ging iets mis bij het versturen. Probeer het opnieuw of bel ons direct op 085 060 5985.'
+          if (err) { err.textContent = msg; err.classList.remove('hidden') } else { alert(msg) }
+        })
+    })
+  })
+})()
